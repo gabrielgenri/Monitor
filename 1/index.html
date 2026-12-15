@@ -697,50 +697,37 @@
         return;
       }
 
-         if (state.tab === "fuentes") {
+      if (state.tab === "fuentes") {
         const sitios = state.fuentesConfig.sitios || [];
         const cats = ["Todas", ...new Set(sitios.map((s) => s.categoria))];
         const editItem = state.editIndex !== null ? sitios[state.editIndex] : null;
         const filtrados = sitios.filter((s) => state.categoria === "Todas" || s.categoria === state.categoria);
 
         cont.innerHTML = `
-          <div class="crud-toolbar" style="display:flex;justify-content:flex-end;margin-bottom:12px;">
-            <button class="btn btn-primary" id="btnAbrirCrud" type="button">${editItem ? "Continuar edición" : "Agregar fuente"}</button>
-          </div>
-          <div class="modal-backdrop modal-crud ${editItem ? "open" : ""}" id="modalCrud" role="dialog" aria-modal="true" aria-labelledby="modalCrudTitulo">
-            <div class="modal-box">
-              <div class="modal-head">
-                <strong id="modalCrudTitulo">${editItem ? `Editando fuente: ${escaparHtml(editItem.nombre)}` : "Alta / Gestión de canales RSS y fuentes (CRUD)"}</strong>
-                <button class="btn btn-sm" id="btnCerrarCrud" type="button" aria-label="Cerrar formulario">Cerrar</button>
-              </div>
-              <div class="modal-body">
-                <div class="crud-panel">
-                  <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-                    <button class="btn btn-sm btn-primary" id="btnExportarJson" type="button">Descargar JSON actualizado</button>
-                    <button class="btn btn-sm" id="btnResetLocal" type="button">Restaurar catálogo base</button>
-                  </div>
-                  <p style="font-size:0.8rem;color:var(--muted);">Las fuentes se guardan en este navegador. Para publicarlas en el catálogo común, descarga el JSON y reemplaza <code>data/monitor_v3_fuentes.json</code> en el repositorio.</p>
-                  <form class="crud-form" id="formSitioCrud">
-                    <input type="text" id="crudNombre" placeholder="Nombre de la fuente *" value="${escaparHtml(editItem?.nombre || "")}" required />
-                    <select id="crudCategoria">
-                      ${["Medios de Comunicación", "Entidades e Instituciones Gubernamentales", "Universidades", "Centros de Investigación"].map((c) =>
-                        `<option value="${escaparHtml(c)}" ${editItem?.categoria === c ? "selected" : ""}>${escaparHtml(c)}</option>`
-                      ).join("")}
-                    </select>
-                    <input type="text" id="crudLocalidad" placeholder="Localidad" value="${escaparHtml(editItem?.localidad || "La Rioja Capital")}" />
-                    <input type="url" id="crudWeb" placeholder="URL Web (https://...) *" value="${escaparHtml(editItem?.url_web || "")}" required />
-                    <input type="url" id="crudRss" placeholder="URL RSS / Atom (opcional)" value="${escaparHtml(editItem?.url_rss || "")}" />
-                    <div style="display:flex;gap:6px;">
-                      <button type="submit" class="btn btn-primary">${editItem ? "Guardar cambios" : "Agregar fuente"}</button>
-                      ${editItem ? `<button type="button" class="btn" id="btnCancelarEdicion">Cancelar</button>` : ""}
-                    </div>
-                  </form>
-                </div>
+          <div class="crud-panel">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+              <strong>${editItem ? `Editando fuente: ${escaparHtml(editItem.nombre)}` : "Alta / Gestión de canales RSS y fuentes (CRUD)"}</strong>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="btn btn-sm btn-primary" id="btnExportarJson" type="button">Exportar monitor_v3_fuentes.json</button>
+                <button class="btn btn-sm" id="btnResetLocal" type="button">Restaurar catálogo base</button>
               </div>
             </div>
+            <form class="crud-form" id="formSitioCrud">
+              <input type="text" id="crudNombre" placeholder="Nombre de la fuente *" value="${escaparHtml(editItem?.nombre || "")}" required />
+              <select id="crudCategoria">
+                ${["Medios de Comunicación", "Entidades e Instituciones Gubernamentales", "Universidades", "Centros de Investigación"].map((c) =>
+                  `<option value="${escaparHtml(c)}" ${editItem?.categoria === c ? "selected" : ""}>${escaparHtml(c)}</option>`
+                ).join("")}
+              </select>
+              <input type="text" id="crudLocalidad" placeholder="Localidad" value="${escaparHtml(editItem?.localidad || "La Rioja Capital")}" />
+              <input type="url" id="crudWeb" placeholder="URL Web (https://...) *" value="${escaparHtml(editItem?.url_web || "")}" required />
+              <input type="url" id="crudRss" placeholder="URL RSS / Atom (opcional)" value="${escaparHtml(editItem?.url_rss || "")}" />
+              <div style="display:flex;gap:6px;">
+                <button type="submit" class="btn btn-primary">${editItem ? "Guardar cambios" : "Agregar fuente"}</button>
+                ${editItem ? `<button type="button" class="btn" id="btnCancelarEdicion">Cancelar</button>` : ""}
+              </div>
+            </form>
           </div>
-
-        
 
           <div class="filters">
             ${cats.map((c) =>
@@ -1014,4 +1001,3 @@
   </script>
 </body>
 </html>
-
