@@ -1,11 +1,511 @@
-<!-- ... existing code ... -->
-    let consolidatedData = { notas: [], contenidos_vinculados: [], ultima_actualizacion: "" };
-    let activeTagFilter = "";
-    let ordenFechaVinculado = "desc"; // 'desc' | 'asc' dentro de #tab-vinculado
-    let adminDesbloqueado = false;
-    const copyRegistry = new Map();
-<!-- ... existing code ... -->
-    <!-- 3. PESTAÑA CONTENIDO VINCULADO (ORIGINAL) -->
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>MonitorV3.2 · RSS & Crawl La Rioja</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --ok: #15803d;
+      --err: #b91c1c;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+    }
+    .topbar {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 1.1rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      user-select: none;
+      cursor: pointer;
+    }
+    .subtitle {
+      margin: 2px 0 0;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .btn-sm { padding: 5px 9px; font-size: 0.76rem; }
+    .tabs {
+      max-width: 1120px;
+      margin: 10px auto 0;
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+    .tab {
+      white-space: nowrap;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    main {
+      max-width: 1120px;
+      margin: 16px auto 56px;
+      padding: 0 16px;
+    }
+    .alert {
+      background: #fef3c7;
+      border: 1px solid #f59e0b;
+      color: #92400e;
+      padding: 10px 14px;
+      border-radius: var(--radius);
+      font-size: 0.84rem;
+      margin-bottom: 14px;
+      display: none;
+    }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 12px;
+    }
+    .kpi strong {
+      display: block;
+      font-size: 1.25rem;
+      color: var(--primary);
+    }
+    .kpi span {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+      align-items: center;
+    }
+    .search-box {
+      flex: 1 1 220px;
+      padding: 7px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.84rem;
+      background: var(--surface);
+    }
+    .pill {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      cursor: pointer;
+    }
+    .pill.active {
+      background: var(--text);
+      color: #fff;
+      border-color: var(--text);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .card img {
+      width: 100%;
+      height: 165px;
+      object-fit: cover;
+      background: #e2e8f0;
+    }
+    .card-body { padding: 14px; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .source-link {
+      color: var(--primary);
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: underline;
+      background: none;
+      border: none;
+      padding: 0;
+      font-size: inherit;
+    }
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 0.98rem;
+    }
+    .card p {
+      margin: 0 0 10px;
+      font-size: 0.84rem;
+      color: #334155;
+    }
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-bottom: 10px;
+    }
+    .tag {
+      background: #f1f5f9;
+      color: #334155;
+      font-size: 0.7rem;
+      padding: 2px 7px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .card-actions {
+      padding: 10px 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      background: #fafbfc;
+    }
+    .empty {
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 28px;
+      text-align: center;
+      color: var(--muted);
+    }
+    .crud-panel {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 4px;
+    }
+    .modal-crud .modal-box { width: min(820px, 96vw); }
+    .modal-crud .modal-body { max-height: 82vh; }
+    .date-sort { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin: 0 0 12px; color: var(--muted); font-size: 0.82rem; }
+    .date-sort select { padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
+    @media (max-width: 600px) { .date-sort { justify-content: flex-start; } .modal-crud .crud-form { grid-template-columns: 1fr; } }
+    .crud-form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .crud-form input, .crud-form select {
+      width: 100%;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.82rem;
+    }
+    .status-ok { color: var(--ok); font-weight: 700; }
+    .status-err { color: var(--err); font-weight: 700; }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 60;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      width: min(760px, 96vw);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 20px 45px rgba(15, 23, 42, 0.28);
+    }
+    .modal-head {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .modal-body {
+      padding: 16px;
+      max-height: 75vh;
+      overflow-y: auto;
+    }
+    .modal-nota-card {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 14px;
+      margin-bottom: 14px;
+    }
+    .modal-nota-card:last-child { border-bottom: none; margin-bottom: 0; }
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      background: #0f172a;
+      color: #fff;
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      z-index: 80;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      pointer-events: none;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Complementos funcionales ligeros */
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .adjuntos-box {
+      background: var(--bg);
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      font-size: 0.76rem;
+    }
+    .adjuntos-box a {
+      color: var(--primary);
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .github-secret-box {
+      grid-column: 1 / -1;
+      background: var(--primary-soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-top: 6px;
+    }
+  </style>
+  <style id="custom-scrollbar-styles" type="text/css">
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    #response-text-container::-webkit-scrollbar, #user-prompt::-webkit-scrollbar, select::-webkit-scrollbar {
+      width: 6px;
+    }
+    #response-text-container::-webkit-scrollbar-track, #user-prompt::-webkit-scrollbar-track, select::-webkit-scrollbar-track {
+      background: #a6c8ff;
+      border-radius: 10px;
+    }
+    #response-text-container::-webkit-scrollbar-thumb, #user-prompt::-webkit-scrollbar-thumb, select::-webkit-scrollbar-thumb {
+      background: #0D0C46;
+      border-radius: 10px;
+      border: 3px solid #0D0C46;
+    }
+    #response-text-container::-webkit-scrollbar-thumb:hover, #user-prompt::-webkit-scrollbar-thumb:hover, select::-webkit-scrollbar-thumb:hover {
+      background: #869ed6;
+    }
+    select {
+      max-height: 150px;
+      overflow-y: auto;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- CABECERA -->
+  <header>
+    <div class="topbar">
+      <div class="brand">
+        <h1>
+          <span class="badge" id="secretAdminTrigger" title="MonitorV3.2">MonitorV3.2</span>
+          RSS & Crawl La Rioja
+        </h1>
+        <p class="subtitle" id="meta-status">Conectando dinámicamente con GitHub...</p>
+      </div>
+
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-primary btn-sm" id="btnAbrirModalCrud">+ Agregar / Gestionar Fuente</button>
+        <button type="button" class="btn btn-sm" id="btnActualizarFeed">Actualizar</button>
+      </div>
+    </div>
+
+    <nav class="tabs" role="tablist">
+      <button type="button" class="tab active" data-tab="notas">Notas</button>
+      <button type="button" class="tab" data-tab="fuentes">Fuentes</button>
+      <button type="button" class="tab" data-tab="vinculado">Vinculado</button>
+      <button type="button" class="tab" data-tab="etiquetas">Etiquetas</button>
+    </nav>
+  </header>
+
+  <main>
+    <div id="alertBanner" class="alert"></div>
+
+    <!-- KPIs -->
+    <div class="kpis">
+      <div class="kpi">
+        <strong id="kpiNotas">0</strong>
+        <span>Notas consolidadas</span>
+      </div>
+      <div class="kpi">
+        <strong id="kpiFuentes">0/0</strong>
+        <span>Fuentes activas</span>
+      </div>
+      <div class="kpi">
+        <strong id="kpiRss">0</strong>
+        <span>Canales RSS directos</span>
+      </div>
+      <div class="kpi">
+        <strong id="kpiVinculados">0</strong>
+        <span>Contenidos vinculados</span>
+      </div>
+      <div class="kpi">
+        <strong id="kpiArchivos">0</strong>
+        <span>Archivos detectados</span>
+      </div>
+    </div>
+
+    <!-- 1. SECCIÓN VISTA CONTENIDO (NOTAS + ORDENAMIENTO ASC / DESC POR FECHA) -->
+    <section id="vistaContenido" class="panel active" aria-label="Notas consolidadas">
+      <!-- Píldoras rápidas de taxonomía -->
+      <div class="filters" id="quickTaxStrip"></div>
+
+      <!-- Buscador y filtros por categoría -->
+      <div class="filters">
+        <input type="search" class="search-box" id="q-search" placeholder="Buscar titular, copete, fuente o #etiqueta..." />
+
+        <select class="search-box" style="flex:0 1 230px;" id="f-categoria" aria-label="Filtrar por categoría de fuente">
+          <option value="">Todas las entidades</option>
+          <option value="Medios de Comunicación">Medios de Comunicación</option>
+          <option value="Entidades de Gobierno">Entidades de Gobierno</option>
+          <option value="Instituciones Gubernamentales">Instituciones Gubernamentales</option>
+          <option value="Universidades">Universidades</option>
+          <option value="Centros de Investigación">Centros de Investigación</option>
+        </select>
+
+        <select class="search-box" style="flex:0 1 230px;" id="f-taxonomia" aria-label="Filtrar por taxonomía">
+          <option value="">Todas las taxonomías</option>
+        </select>
+      </div>
+
+      <!-- Control de ordenamiento por fecha -->
+      <div class="date-sort">
+        <label for="ordenFechaSelect">Ordenar por fecha:</label>
+        <select id="ordenFechaSelect" aria-label="Ordenar por fecha">
+          <option value="desc" selected>Más recientes primero (Descendente)</option>
+          <option value="asc">Más antiguas primero (Ascendente)</option>
+        </select>
+        <button type="button" class="btn btn-sm" id="btnToggleOrden" title="Invertir orden">↓ Desc</button>
+      </div>
+
+      <div id="active-filter-bar" class="filters" style="display:none;"></div>
+      <div id="notas-list" class="grid">
+        <div class="empty">Sincronizando notas desde <code>gabrielgenri/Monitor</code>...</div>
+      </div>
+    </section>
+
+    <!-- 2. PESTAÑA FUENTES Y CANALES RSS -->
+    <section id="tab-fuentes" class="panel">
+      <div class="filters">
+        <input type="search" class="search-box" id="fuentes-search" placeholder="Buscar fuente, localidad o URL..." />
+        <select class="search-box" style="flex:0 1 220px;" id="fuentes-cat-filter">
+          <option value="">Todas las categorías</option>
+          <option value="Medios de Comunicación">Medios de Comunicación</option>
+          <option value="Entidades de Gobierno">Entidades de Gobierno</option>
+          <option value="Instituciones Gubernamentales">Instituciones Gubernamentales</option>
+          <option value="Universidades">Universidades</option>
+          <option value="Centros de Investigación">Centros de Investigación</option>
+        </select>
+        <select class="search-box" style="flex:0 1 180px;" id="fuentes-estado-filter">
+          <option value="">Todas</option>
+          <option value="ACTIVA">Activas</option>
+          <option value="PAUSADA">Pausadas</option>
+          <option value="RSS">Con RSS directo</option>
+        </select>
+        <button type="button" class="btn btn-primary btn-sm" id="btnNuevaFuenteDesdeDir">+ Nueva Fuente</button>
+        <button type="button" class="btn btn-sm" id="btnExportJsonTop">Exportar monitor_v3_fuentes.json</button>
+        <button type="button" class="btn btn-sm" id="btnResetCatalogoBase">Restaurar catálogo base</button>
+      </div>
+
+      <div id="fuentes-grid" class="grid"></div>
+    </section>
+
+       <!-- 3. PESTAÑA CONTENIDO VINCULADO (ORIGINAL) -->
     <section id="tab-vinculado" class="panel">
       <div class="date-sort">
         <label for="ordenFechaVinculadoSelect">Ordenar por fecha:</label>
@@ -19,8 +519,667 @@
     </section>
 
     <!-- 4. PESTAÑA TAXONOMÍAS Y ETIQUETAS DEL DÍA -->
-<!-- ... existing code ... -->
-    /* 4. CONTENIDO VINCULADO Y ETIQUETAS */
+    <section id="tab-etiquetas" class="panel">
+      <h3 style="margin:0 0 8px; font-size:0.95rem;">Taxonomías configuradas</h3>
+      <div id="tax-chips" class="filters" style="margin-bottom:18px;"></div>
+
+      <h3 style="margin:0 0 8px; font-size:0.95rem;">Etiquetas activas de las notas del día</h3>
+      <div id="day-tags-chips" class="filters"></div>
+    </section>
+  </main>
+
+  <!-- MODAL 1: DIV CLASS="CRUD-PANEL" CON FORM CLASS="CRUD-FORM" ID="FORMSITIOCRUD" -->
+  <div class="modal-backdrop modal-crud" id="modalCrudBackdrop" role="dialog" aria-modal="true" aria-labelledby="modalCrudTitle">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div>
+          <strong id="modalCrudTitle" style="font-size:0.98rem;">Gestión de Fuentes (`monitor_v3_fuentes.json`)</strong>
+          <div style="font-size:0.75rem; color:var(--muted);">Guarda en LocalStorage y sincroniza con GitHub</div>
+        </div>
+        <button type="button" class="btn btn-sm" id="btnCerrarModalCrud">Cerrar ✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="crud-panel">
+          <form class="crud-form" id="formSitioCrud">
+            <input type="hidden" id="edit-id" value="" />
+
+            <div>
+              <label for="s-nombre" style="display:block; font-size:0.74rem; font-weight:600; color:var(--muted); margin-bottom:3px;">Nombre del Medio / Institución *</label>
+              <input type="text" id="s-nombre" placeholder="Ej. El Independiente Digital" required />
+            </div>
+
+            <div>
+              <label for="s-categoria" style="display:block; font-size:0.74rem; font-weight:600; color:var(--muted); margin-bottom:3px;">Categoría *</label>
+              <select id="s-categoria" required>
+                <option value="Medios de Comunicación">Medios de Comunicación</option>
+                <option value="Entidades de Gobierno">Entidades de Gobierno</option>
+                <option value="Instituciones Gubernamentales">Instituciones Gubernamentales</option>
+                <option value="Universidades">Universidades</option>
+                <option value="Centros de Investigación">Centros de Investigación</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="s-url-web" style="display:block; font-size:0.74rem; font-weight:600; color:var(--muted); margin-bottom:3px;">URL Sitio Web *</label>
+              <input type="url" id="s-url-web" placeholder="https://www.ejemplo.com.ar/" required />
+            </div>
+
+            <div>
+              <label for="s-url-rss" style="display:block; font-size:0.74rem; font-weight:600; color:var(--muted); margin-bottom:3px;">URL Canal RSS / Atom (opcional)</label>
+              <input type="url" id="s-url-rss" placeholder="https://www.ejemplo.com.ar/feed/" />
+            </div>
+
+            <div>
+              <label for="s-localidad" style="display:block; font-size:0.74rem; font-weight:600; color:var(--muted); margin-bottom:3px;">Localidad / Departamento</label>
+              <input type="text" id="s-localidad" placeholder="La Rioja Capital" value="La Rioja Capital" />
+            </div>
+
+            <div>
+              <label for="s-subtipo" style="display:block; font-size:0.74rem; font-weight:600; color:var(--muted); margin-bottom:3px;">Subtipo / Descripción</label>
+              <input type="text" id="s-subtipo" placeholder="Portal Digital / Organismo Público" />
+            </div>
+
+            <div style="grid-column: 1 / -1; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-top:4px;">
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="submit" class="btn btn-primary" id="btn-save-site">Guardar Fuente</button>
+                <button type="button" class="btn" id="btn-cancel-edit" style="display:none;">Cancelar edición</button>
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm" id="btn-export-json">Descargar monitor_v3_fuentes.json</button>
+                <button type="button" class="btn btn-sm" id="btnBloquearAdmin" style="display:none;">Ocultar Config GitHub</button>
+              </div>
+            </div>
+
+            <!-- Configuración Privada GitHub (oculta al público) -->
+            <div class="github-secret-box" id="secretGithubConfigBox" style="display:none;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; font-size:0.78rem;">
+                <strong style="color:var(--primary);">Configuración Privada · Sincronización GitHub API</strong>
+                <span id="githubStatusBadge" style="color:var(--muted);">Conectado a gabrielgenri/Monitor</span>
+              </div>
+              <div class="crud-form" style="margin-top:0;">
+                <div>
+                  <label for="ghRepo" style="display:block; font-size:0.72rem; font-weight:600; color:var(--muted); margin-bottom:3px;">Repositorio (propietario/repo)</label>
+                  <input type="text" id="ghRepo" value="gabrielgenri/Monitor" />
+                </div>
+                <div>
+                  <label for="ghBranch" style="display:block; font-size:0.72rem; font-weight:600; color:var(--muted); margin-bottom:3px;">Rama (Branch)</label>
+                  <input type="text" id="ghBranch" value="main" />
+                </div>
+                <div>
+                  <label for="ghPath" style="display:block; font-size:0.72rem; font-weight:600; color:var(--muted); margin-bottom:3px;">Ruta JSON Fuentes</label>
+                  <input type="text" id="ghPath" value="1/data/monitor_v3_fuentes.json" />
+                </div>
+                <div>
+                  <label for="ghNoticiasPath" style="display:block; font-size:0.72rem; font-weight:600; color:var(--muted); margin-bottom:3px;">Ruta JSON Noticias</label>
+                  <input type="text" id="ghNoticiasPath" value="1/data/monitor_v3_noticias.json" />
+                </div>
+                <div style="grid-column: 1 / -1;">
+                  <label for="ghToken" style="display:block; font-size:0.72rem; font-weight:600; color:var(--muted); margin-bottom:3px;">GitHub Personal Access Token (permiso repo — privado)</label>
+                  <input type="password" id="ghToken" placeholder="ghp_xxxxxxxxxxxx" autocomplete="off" />
+                </div>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: VISOR DE NOTICIAS DEL CANAL / FUENTE (abrirModalFuente) -->
+  <div class="modal-backdrop" id="modalFuenteBackdrop" role="dialog" aria-modal="true" aria-labelledby="modalFuenteTitle">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div>
+          <strong id="modalFuenteTitle" style="font-size:0.98rem;">Canal RSS / Fuente</strong>
+          <div id="modalFuenteMeta" style="font-size:0.75rem; color:var(--muted);"></div>
+        </div>
+        <button type="button" class="btn btn-sm" id="btnCerrarModalFuente">Cerrar ✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="modalFuenteLinks" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px;"></div>
+        <div id="modalFuenteNotas"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: ACCESO SECRETO ADMINISTRADOR -->
+  <div class="modal-backdrop" id="modalPinBackdrop" role="dialog" aria-modal="true" aria-labelledby="modalPinTitle">
+    <div class="modal-box" style="width:min(380px, 94vw);">
+      <div class="modal-head">
+        <strong id="modalPinTitle" style="font-size:0.95rem;">Acceso Privado Administrador</strong>
+        <button type="button" class="btn btn-sm" id="btnCerrarModalPin">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="formPinAdmin" style="display:flex; flex-direction:column; gap:10px;">
+          <div>
+            <label for="inputAdminPin" style="display:block; font-size:0.76rem; font-weight:600; color:var(--muted); margin-bottom:4px;">Clave de Administrador</label>
+            <input type="password" id="inputAdminPin" class="search-box" style="width:100%;" placeholder="Ingresa clave privada..." required autocomplete="off" />
+          </div>
+          <div style="display:flex; justify-content:flex-end; gap:6px;">
+            <button type="button" class="btn btn-sm" id="btnCancelarPin">Cancelar</button>
+            <button type="submit" class="btn btn-primary btn-sm">Desbloquear</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const CONFIG = {
+      STORAGE_KEY_FUENTES: "monitor_v3_fuentes_ls",
+      STORAGE_KEY_GH_REPO: "monitor_v3_gh_repo",
+      STORAGE_KEY_GH_BRANCH: "monitor_v3_gh_branch",
+      STORAGE_KEY_GH_TOKEN: "monitor_v3_gh_token",
+      STORAGE_KEY_GH_PATH: "monitor_v3_gh_path",
+      STORAGE_KEY_GH_NOTICIAS_PATH: "monitor_v3_gh_noticias_path",
+      STORAGE_KEY_ADMIN_PIN: "monitor_v3_admin_pin",
+      DEFAULT_ADMIN_PIN: "admin2026",
+      DEFAULT_REPO: "gabrielgenri/Monitor",
+      DEFAULT_BRANCH: "main",
+      DEFAULT_FUENTES_PATH: "1/data/monitor_v3_fuentes.json",
+      DEFAULT_NOTICIAS_PATH: "1/data/monitor_v3_noticias.json"
+    };
+
+    const TAXONOMIAS_BASE = [
+      "Política y Gestión",
+      "Economía, Finanzas y Producción",
+      "Ciencia, Tecnología y Educación",
+      "Sociedad, Salud y Justicia",
+      "Normativa y Datos Oficiales",
+      "Cultura y Deportes"
+    ];
+
+    let configData = { taxonomias: [...TAXONOMIAS_BASE], sitios: [] };
+    let baseSitiosCatalogo = [];
+    let consolidatedData = { notas: [], contenidos_vinculados: [], ultima_actualizacion: "" };
+    let activeTagFilter = "";
+    let ordenFechaVinculado = "desc"; // 'desc' | 'asc' dentro de #tab-vinculado
+    let adminDesbloqueado = false;
+    const copyRegistry = new Map();
+
+    function escaparHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => t.classList.remove("show"), 2400);
+    }
+
+    function registrarCopia(key, texto) {
+      copyRegistry.set(key, texto);
+      return key;
+    }
+
+    async function copiarTexto(textoOKey, label = "Copiado al portapapeles") {
+      const texto = copyRegistry.has(textoOKey) ? copyRegistry.get(textoOKey) : String(textoOKey ?? "");
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(texto);
+        } else {
+          throw new Error("Fallback clipboard");
+        }
+        showToast(label);
+      } catch (e) {
+        const ta = document.createElement("textarea");
+        ta.value = texto;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        showToast(label);
+      }
+    }
+
+    function getGitHubConfig() {
+      const repo = (document.getElementById("ghRepo")?.value || localStorage.getItem(CONFIG.STORAGE_KEY_GH_REPO) || CONFIG.DEFAULT_REPO).trim();
+      const branch = (document.getElementById("ghBranch")?.value || localStorage.getItem(CONFIG.STORAGE_KEY_GH_BRANCH) || CONFIG.DEFAULT_BRANCH).trim();
+      const pathFuentes = (document.getElementById("ghPath")?.value || localStorage.getItem(CONFIG.STORAGE_KEY_GH_PATH) || CONFIG.DEFAULT_FUENTES_PATH).trim();
+      const pathNoticias = (document.getElementById("ghNoticiasPath")?.value || localStorage.getItem(CONFIG.STORAGE_KEY_GH_NOTICIAS_PATH) || CONFIG.DEFAULT_NOTICIAS_PATH).trim();
+      const token = (document.getElementById("ghToken")?.value || localStorage.getItem(CONFIG.STORAGE_KEY_GH_TOKEN) || "").trim();
+      return { repo, branch, pathFuentes, pathNoticias, token };
+    }
+
+    function guardarConfigGitHub() {
+      const { repo, branch, pathFuentes, pathNoticias, token } = getGitHubConfig();
+      localStorage.setItem(CONFIG.STORAGE_KEY_GH_REPO, repo);
+      localStorage.setItem(CONFIG.STORAGE_KEY_GH_BRANCH, branch);
+      localStorage.setItem(CONFIG.STORAGE_KEY_GH_PATH, pathFuentes);
+      localStorage.setItem(CONFIG.STORAGE_KEY_GH_NOTICIAS_PATH, pathNoticias);
+      if (token) localStorage.setItem(CONFIG.STORAGE_KEY_GH_TOKEN, token);
+      else localStorage.removeItem(CONFIG.STORAGE_KEY_GH_TOKEN);
+    }
+
+    async function fetchJsonDinamicoGitHub(filePath) {
+      const { repo, branch, token } = getGitHubConfig();
+      const cleanPath = filePath.replace(/^\/+/, "");
+      const bust = `t=${Date.now()}`;
+
+      if (token) {
+        const apiUrl = `https://api.github.com/repos/${repo}/contents/${cleanPath}?ref=${encodeURIComponent(branch)}&${bust}`;
+        const res = await fetch(apiUrl, {
+          cache: "no-store",
+          headers: {
+            "Authorization": `Bearer ${token}`,
+            "Accept": "application/vnd.github.raw+json"
+          }
+        });
+        if (res.ok) return await res.json();
+      }
+
+      const rawUrl = `https://raw.githubusercontent.com/${repo}/${encodeURIComponent(branch)}/${cleanPath}?${bust}`;
+      const rawRes = await fetch(rawUrl, { cache: "no-store" });
+      if (rawRes.ok) return await rawRes.json();
+
+      const pagesUrl = `https://gabrielgenri.github.io/Monitor/${cleanPath}?${bust}`;
+      const pagesRes = await fetch(pagesUrl, { cache: "no-store" });
+      if (pagesRes.ok) return await pagesRes.json();
+
+      throw new Error(`No se pudo descargar ${cleanPath}`);
+    }
+
+    function parseTimestamp(item) {
+      const raw = item.fecha_publicacion || item.fecha || item.fecha_recoleccion || item.published || "";
+      if (!raw) return 0;
+      const parsed = Date.parse(raw);
+      if (!isNaN(parsed)) return parsed;
+      const m = String(raw).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);
+      if (m) {
+        return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4] || 0), Number(m[5] || 0)).getTime();
+      }
+      return 0;
+    }
+
+    function formatearFechaNota(item) {
+      const raw = item.fecha_publicacion || item.fecha_recoleccion || item.fecha || "";
+      if (!raw) return "Sin fecha";
+      if (/^\d{4}-\d{2}-\d{2}/.test(raw)) {
+        return raw.slice(0, 16).replace("T", " ");
+      }
+      return raw;
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll(".tab").forEach(b => {
+        b.classList.toggle("active", b.dataset.tab === tabName);
+      });
+      document.getElementById("vistaContenido").classList.toggle("active", tabName === "notas");
+      document.getElementById("tab-fuentes").classList.toggle("active", tabName === "fuentes");
+      document.getElementById("tab-vinculado").classList.toggle("active", tabName === "vinculado");
+      document.getElementById("tab-etiquetas").classList.toggle("active", tabName === "etiquetas");
+    }
+
+    document.querySelectorAll(".tab").forEach(btn => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    function actualizarKPIs() {
+      const notas = consolidatedData.notas || [];
+      const sitios = configData.sitios || [];
+      const activos = sitios.filter(s => s.activo !== false).length;
+      const rssDirectos = sitios.filter(s => s.usar_rss && s.url_rss).length;
+      const vinculados = (consolidatedData.contenidos_vinculados || []).length;
+      const archivos = notas.reduce((acc, n) => acc + ((n.adjuntos || []).length), 0);
+
+      document.getElementById("kpiNotas").textContent = notas.length;
+      document.getElementById("kpiFuentes").textContent = `${activos}/${sitios.length}`;
+      document.getElementById("kpiRss").textContent = rssDirectos;
+      document.getElementById("kpiVinculados").textContent = vinculados;
+      document.getElementById("kpiArchivos").textContent = archivos;
+
+      const upd = (consolidatedData.ultima_actualizacion || "").slice(0, 19).replace("T", " ");
+      document.getElementById("meta-status").textContent =
+        `${activos} fuentes activas · ${notas.length} notas${upd ? " · Act: " + upd : ""}`;
+    }
+
+    function populateTaxonomyControls() {
+      const taxes = (configData.taxonomias && configData.taxonomias.length) ? configData.taxonomias : TAXONOMIAS_BASE;
+      const sel = document.getElementById("f-taxonomia");
+      const currentVal = sel.value;
+      sel.innerHTML = '<option value="">Todas las taxonomías</option>';
+      taxes.forEach(tax => {
+        const opt = document.createElement("option");
+        opt.value = tax;
+        opt.textContent = tax;
+        sel.appendChild(opt);
+      });
+      if (taxes.includes(currentVal)) sel.value = currentVal;
+
+      const strip = document.getElementById("quickTaxStrip");
+      strip.innerHTML = `<button type="button" class="pill ${!sel.value ? "active" : ""}" data-tax="">Todas</button>` +
+        taxes.map(t => `<button type="button" class="pill ${sel.value === t ? "active" : ""}" data-tax="${escaparHtml(t)}">${escaparHtml(t)}</button>`).join("");
+
+      strip.querySelectorAll(".pill").forEach(ch => {
+        ch.addEventListener("click", () => {
+          document.getElementById("f-taxonomia").value = ch.dataset.tax;
+          activeTagFilter = "";
+          renderNotas();
+        });
+      });
+    }
+
+    /* 1. RENDERIZADO DE NOTAS EN #vistaContenido CON ORDEN ASCENDENTE / DESCENDENTE */
+    function renderNotas() {
+      const q = document.getElementById("q-search").value.trim().toLowerCase();
+      const cat = document.getElementById("f-categoria").value;
+      const tax = document.getElementById("f-taxonomia").value;
+
+      document.querySelectorAll("#quickTaxStrip .pill").forEach(ch => {
+        ch.classList.toggle("active", ch.dataset.tax === tax && !activeTagFilter);
+      });
+
+      const filterBar = document.getElementById("active-filter-bar");
+      if (tax || activeTagFilter) {
+        filterBar.style.display = "flex";
+        filterBar.innerHTML = `
+          <span style="font-size:0.78rem; color:var(--muted);">Filtro activo:</span>
+          ${tax ? `<button type="button" class="pill active" id="clearTaxChip">${escaparHtml(tax)} ✕</button>` : ""}
+          ${activeTagFilter ? `<button type="button" class="pill active" id="clearTagChip">#${escaparHtml(activeTagFilter)} ✕</button>` : ""}
+        `;
+        document.getElementById("clearTaxChip")?.addEventListener("click", clearFilters);
+        document.getElementById("clearTagChip")?.addEventListener("click", clearFilters);
+      } else {
+        filterBar.style.display = "none";
+      }
+
+      const filtradas = (consolidatedData.notas || []).filter(n => {
+        if (cat && n.categoria !== cat) return false;
+        if (tax && n.taxonomia !== tax) return false;
+        if (activeTagFilter && !(n.etiquetas || []).includes(activeTagFilter)) return false;
+        if (q) {
+          const blob = [
+            n.titulo, n.copete, n.cuerpo, n.fuente, n.taxonomia,
+            (n.etiquetas || []).join(" "),
+            (n.adjuntos || []).map(a => `${a.extension} ${a.nombre_archivo}`).join(" ")
+          ].join(" ").toLowerCase();
+          if (!blob.includes(q)) return false;
+        }
+        return true;
+      });
+
+      filtradas.sort((a, b) => {
+        const tsA = parseTimestamp(a);
+        const tsB = parseTimestamp(b);
+        return ordenFecha === "asc" ? tsA - tsB : tsB - tsA;
+      });
+
+      const container = document.getElementById("notas-list");
+      if (!filtradas.length) {
+        container.innerHTML = '<div class="empty">No hay notas que coincidan con el filtro actual.</div>';
+        return;
+      }
+
+      container.innerHTML = filtradas.map((n, idx) => {
+        const copyKey = registrarCopia(
+          `nota_${idx}`,
+          [
+            `Título: ${n.titulo}`,
+            `Fuente: ${n.fuente} (${n.categoria || "La Rioja"})`,
+            `Taxonomía: ${n.taxonomia || "General"}`,
+            `Copete: ${n.copete || ""}`,
+            `Cuerpo: ${n.cuerpo || ""}`,
+            `Enlace: ${n.enlace || ""}`
+          ].join("\n")
+        );
+
+        const adjHtml = (n.adjuntos || []).length ? `
+          <div class="adjuntos-box">
+            <strong>Archivos detectados:</strong>
+            ${n.adjuntos.map(a => `<div>• [${escaparHtml(a.extension)}] <a href="${escaparHtml(a.url)}" target="_blank" rel="noopener">${escaparHtml(a.nombre_archivo)}</a></div>`).join("")}
+          </div>
+        ` : "";
+
+        const tagsHtml = (n.etiquetas || []).map(t =>
+          `<span class="tag" data-tag="${escaparHtml(t)}">#${escaparHtml(t)}</span>`
+        ).join("");
+
+        return `
+          <article class="card">
+            <div>
+              ${n.imagen ? `<img src="${escaparHtml(n.imagen)}" alt="" loading="lazy" onerror="this.style.display='none'" />` : ""}
+              <div class="card-body">
+                <div class="meta">
+                  <button type="button" class="source-link" data-fuente-id="${escaparHtml(n.fuente_id || "")}" data-fuente-nombre="${escaparHtml(n.fuente || "")}">
+                    ${escaparHtml(n.fuente || "Fuente La Rioja")}
+                  </button>
+                  <span>·</span>
+                  <span>${escaparHtml(n.taxonomia || "General")}</span>
+                  <span>·</span>
+                  <span>${escaparHtml(formatearFechaNota(n))}</span>
+                </div>
+                <h3>${escaparHtml(n.titulo || "Sin título")}</h3>
+                ${n.copete ? `<p>${escaparHtml(n.copete)}</p>` : ""}
+                ${n.cuerpo && n.cuerpo !== n.copete ? `<p style="color:var(--muted); font-size:0.8rem;">${escaparHtml(n.cuerpo.slice(0, 260))}${n.cuerpo.length > 260 ? "..." : ""}</p>` : ""}
+                ${adjHtml}
+                <div class="tags">${tagsHtml}</div>
+              </div>
+            </div>
+            <div class="card-actions">
+              <a class="btn btn-primary btn-sm" href="${escaparHtml(n.enlace || "#")}" target="_blank" rel="noopener">Abrir nota</a>
+              <button type="button" class="btn btn-sm btn-ver-canal" data-fuente-id="${escaparHtml(n.fuente_id || "")}" data-fuente-nombre="${escaparHtml(n.fuente || "")}">Ver canal</button>
+              <button type="button" class="btn btn-sm btn-copiar" data-copy-key="${copyKey}">Copiar</button>
+            </div>
+          </article>
+        `;
+      }).join("");
+
+      container.querySelectorAll(".tag").forEach(el => {
+        el.addEventListener("click", () => filterByTag(el.dataset.tag));
+      });
+      container.querySelectorAll(".source-link, .btn-ver-canal").forEach(el => {
+        el.addEventListener("click", () => abrirModalFuente(el.dataset.fuenteId, el.dataset.fuenteNombre));
+      });
+      container.querySelectorAll(".btn-copiar").forEach(el => {
+        el.addEventListener("click", () => copiarTexto(el.dataset.copyKey, "Contenido copiado"));
+      });
+    }
+
+    function filterByTax(tax) {
+      activeTagFilter = "";
+      document.getElementById("f-taxonomia").value = tax;
+      switchTab("notas");
+      renderNotas();
+    }
+
+    function filterByTag(tag) {
+      activeTagFilter = tag;
+      switchTab("notas");
+      renderNotas();
+    }
+
+    function clearFilters() {
+      activeTagFilter = "";
+      document.getElementById("f-taxonomia").value = "";
+      renderNotas();
+    }
+
+    /* 2. DIRECTORIO DE FUENTES */
+    function renderFuentesDirectory() {
+      const q = document.getElementById("fuentes-search").value.trim().toLowerCase();
+      const cat = document.getElementById("fuentes-cat-filter").value;
+      const est = document.getElementById("fuentes-estado-filter").value;
+      const sitios = configData.sitios || [];
+
+      const filtradas = sitios.filter(s => {
+        if (cat && s.categoria !== cat) return false;
+        if (est === "ACTIVA" && s.activo === false) return false;
+        if (est === "PAUSADA" && s.activo !== false) return false;
+        if (est === "RSS" && !(s.usar_rss && s.url_rss)) return false;
+        if (q) {
+          const blob = `${s.nombre} ${s.categoria} ${s.localidad || ""} ${s.subtipo || ""} ${s.url_web || ""} ${s.url_rss || ""}`.toLowerCase();
+          if (!blob.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const grid = document.getElementById("fuentes-grid");
+      if (!filtradas.length) {
+        grid.innerHTML = '<div class="empty">No se encontraron fuentes con ese criterio.</div>';
+        return;
+      }
+
+      grid.innerHTML = filtradas.map(s => {
+        const realIdx = sitios.indexOf(s);
+        const notasCount = (consolidatedData.notas || []).filter(
+          n => n.fuente_id === s.id || (n.fuente || "").toLowerCase() === (s.nombre || "").toLowerCase()
+        ).length;
+        const estadoCorrida = s.estado_ultima_corrida || (s.activo !== false ? "activa" : "pausada");
+        const esError = s.estado_ultima_corrida === "error";
+
+        return `
+          <article class="card">
+            <div class="card-body">
+              <div class="meta">
+                <span class="badge">${escaparHtml(s.categoria || "Fuente")}</span>
+                <span>${escaparHtml(s.localidad || "La Rioja")}</span>
+              </div>
+              <h3>
+                <button type="button" class="source-link btn-modal-fuente" data-id="${escaparHtml(s.id)}" data-nombre="${escaparHtml(s.nombre)}">
+                  ${escaparHtml(s.nombre)}
+                </button>
+              </h3>
+              <p style="font-size:0.8rem; color:var(--muted);">
+                ${escaparHtml(s.subtipo || "Fuente registrada")} · ${s.usar_rss ? "RSS + Crawl" : "Crawl HTML"} · ${s.activo !== false ? "Activa" : "Pausada"}
+              </p>
+              <div class="meta">
+                <span class="${esError ? "status-err" : "status-ok"}">
+                  Estado: ${escaparHtml(estadoCorrida)} ${s.http_status ? `(HTTP ${escaparHtml(s.http_status)})` : ""}
+                </span>
+                <span>· Notas: ${escaparHtml(s.notas_recolectadas ?? notasCount)}</span>
+              </div>
+            </div>
+            <div class="card-actions">
+              <button type="button" class="btn btn-primary btn-sm btn-modal-fuente" data-id="${escaparHtml(s.id)}" data-nombre="${escaparHtml(s.nombre)}">Ver noticias</button>
+              ${s.url_web ? `<a class="btn btn-sm" href="${escaparHtml(s.url_web)}" target="_blank" rel="noopener noreferrer">Web</a>` : ""}
+              ${s.url_rss ? `<a class="btn btn-sm" href="${escaparHtml(s.url_rss)}" target="_blank" rel="noopener noreferrer">RSS</a>` : ""}
+              <button type="button" class="btn btn-sm btn-edit-site" data-idx="${realIdx}" data-id="${escaparHtml(s.id)}">Editar</button>
+              <button type="button" class="btn btn-sm btn-toggle-site" data-idx="${realIdx}" data-id="${escaparHtml(s.id)}">${s.activo !== false ? "Pausar" : "Activar"}</button>
+              <button type="button" class="btn btn-sm status-err btn-del-site" data-idx="${realIdx}" data-id="${escaparHtml(s.id)}">Eliminar</button>
+            </div>
+          </article>
+        `;
+      }).join("");
+
+      grid.querySelectorAll(".btn-modal-fuente").forEach(b => {
+        b.addEventListener("click", () => abrirModalFuente(b.dataset.id, b.dataset.nombre));
+      });
+      grid.querySelectorAll(".btn-toggle-site").forEach(b => {
+        b.addEventListener("click", () => {
+          const idx = Number(b.dataset.idx);
+          const targetId = idx >= 0 && configData.sitios[idx] ? configData.sitios[idx].id : b.dataset.id;
+          toggleSite(targetId);
+        });
+      });
+      grid.querySelectorAll(".btn-edit-site").forEach(b => {
+        b.addEventListener("click", () => {
+          const idx = Number(b.dataset.idx);
+          const targetId = idx >= 0 && configData.sitios[idx] ? configData.sitios[idx].id : b.dataset.id;
+          editSiteInModal(targetId);
+        });
+      });
+      grid.querySelectorAll(".btn-del-site").forEach(b => {
+        b.addEventListener("click", () => {
+          const idx = Number(b.dataset.idx);
+          const targetId = idx >= 0 && configData.sitios[idx] ? configData.sitios[idx].id : b.dataset.id;
+          deleteSite(targetId);
+        });
+      });
+    }
+
+    /* 3. MODAL DE CANAL / FUENTE (abrirModalFuente) */
+    const modalFuenteBackdrop = document.getElementById("modalFuenteBackdrop");
+
+    function abrirModalFuente(fuenteId, fuenteNombre = "") {
+      const sitio = (configData.sitios || []).find(s =>
+        (fuenteId && s.id === fuenteId) ||
+        (fuenteNombre && s.nombre.toLowerCase() === fuenteNombre.toLowerCase())
+      );
+
+      const nombreMostrar = sitio ? sitio.nombre : (fuenteNombre || fuenteId || "Canal RSS");
+      document.getElementById("modalFuenteTitle").textContent = nombreMostrar;
+      document.getElementById("modalFuenteMeta").textContent = sitio
+        ? `${sitio.categoria || ""} · ${sitio.localidad || "La Rioja"} ${sitio.subtipo ? "· " + sitio.subtipo : ""}`
+        : "Notas del canal en MonitorV3.2";
+
+      const linksBox = document.getElementById("modalFuenteLinks");
+      linksBox.innerHTML = "";
+      if (sitio?.url_web) {
+        linksBox.innerHTML += `<a class="btn btn-primary btn-sm" href="${escaparHtml(sitio.url_web)}" target="_blank" rel="noopener">Abrir Sitio Web</a>`;
+      }
+      if (sitio?.url_rss) {
+        linksBox.innerHTML += `<a class="btn btn-sm" href="${escaparHtml(sitio.url_rss)}" target="_blank" rel="noopener">Abrir Feed RSS</a>`;
+      }
+      if (sitio) {
+        linksBox.innerHTML += `<button type="button" class="btn btn-sm" id="btnEditarDesdeCanalModal">Editar Fuente</button>`;
+        document.getElementById("btnEditarDesdeCanalModal").addEventListener("click", () => {
+          cerrarModalFuente();
+          editSiteInModal(sitio.id);
+        });
+      }
+
+      const notasCanal = (consolidatedData.notas || []).filter(n =>
+        (fuenteId && n.fuente_id === fuenteId) ||
+        (nombreMostrar && (n.fuente || "").toLowerCase() === nombreMostrar.toLowerCase())
+      ).sort((a, b) => parseTimestamp(b) - parseTimestamp(a));
+
+      const notasBox = document.getElementById("modalFuenteNotas");
+      if (!notasCanal.length) {
+        notasBox.innerHTML = `<div class="empty">Aún no hay notas consolidadas almacenadas para <strong>${escaparHtml(nombreMostrar)}</strong>.</div>`;
+      } else {
+        notasBox.innerHTML = notasCanal.map((n, i) => {
+          const cKey = registrarCopia(`canal_nota_${i}`, `${n.titulo}\n${n.copete || ""}\n${n.cuerpo || ""}\n${n.enlace || ""}`);
+          return `
+            <div class="modal-nota-card">
+              <div class="meta">
+                <span>${escaparHtml(n.taxonomia || "General")}</span>
+                <span>·</span>
+                <span>${escaparHtml(formatearFechaNota(n))}</span>
+              </div>
+              ${n.imagen ? `<img src="${escaparHtml(n.imagen)}" alt="" style="width:100%; max-height:190px; object-fit:cover; border-radius:8px; margin-bottom:8px;" loading="lazy" onerror="this.style.display='none'" />` : ""}
+              <h4 style="margin:0 0 6px; font-size:0.95rem;">${escaparHtml(n.titulo)}</h4>
+              ${n.copete ? `<p style="margin:0 0 6px; font-size:0.84rem; color:#334155;">${escaparHtml(n.copete)}</p>` : ""}
+              ${n.cuerpo ? `<p style="margin:0 0 8px; font-size:0.81rem; color:var(--muted); white-space:pre-line;">${escaparHtml(n.cuerpo)}</p>` : ""}
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <a class="btn btn-primary btn-sm" href="${escaparHtml(n.enlace || "#")}" target="_blank" rel="noopener">Abrir nota</a>
+                <button type="button" class="btn btn-sm btn-copy-modal" data-key="${cKey}">Copiar contenido</button>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        notasBox.querySelectorAll(".btn-copy-modal").forEach(btn => {
+          btn.addEventListener("click", () => copiarTexto(btn.dataset.key, "Nota del canal copiada"));
+        });
+      }
+
+      modalFuenteBackdrop.classList.add("open");
+      document.body.style.overflow = "hidden";
+    }
+
+    function cerrarModalFuente() {
+      modalFuenteBackdrop.classList.remove("open");
+      document.body.style.overflow = "";
+    }
+
+    document.getElementById("btnCerrarModalFuente").addEventListener("click", cerrarModalFuente);
+    modalFuenteBackdrop.addEventListener("click", e => {
+      if (e.target === modalFuenteBackdrop) cerrarModalFuente();
+    });
+
+   /* 4. CONTENIDO VINCULADO Y ETIQUETAS */
     function renderVinculado() {
       const list = [...(consolidatedData.contenidos_vinculados || [])].sort((a, b) => {
         const tsA = parseTimestamp(a);
@@ -32,8 +1191,290 @@
         container.innerHTML = '<div class="empty">Aún no hay contenidos vinculados generados.</div>';
         return;
       }
-<!-- ... existing code ... -->
-    /* Eventos de ordenamiento por fecha en #tab-vinculado */
+
+      container.innerHTML = list.map((v, idx) => {
+        const refs = (v.fuentes_cruzadas || []).map(f => `- ${f.fuente}: ${f.titulo} (${f.enlace})`).join("\n");
+        const vKey = registrarCopia(`vinc_${idx}`, `${v.titulo_original}\n\n${v.copete}\n\n${v.cuerpo_original}\n\nFuentes:\n${refs}`);
+        const fuentesHtml = (v.fuentes_cruzadas || []).map(f =>
+          `<li><a href="${escaparHtml(f.enlace)}" target="_blank" rel="noopener">${escaparHtml(f.titulo)}</a> <small>(${escaparHtml(f.fuente)})</small></li>`
+        ).join("");
+
+        return `
+          <article class="card">
+            <div class="card-body">
+              <div class="meta">
+                <span class="badge">${escaparHtml(v.taxonomia)}</span>
+                <span>${escaparHtml((v.fecha_generacion || "").slice(0, 16).replace("T", " "))}</span>
+              </div>
+              <h3>${escaparHtml(v.titulo_original)}</h3>
+              <p>${escaparHtml(v.copete || "")}</p>
+              <p style="color:var(--muted); font-size:0.81rem; white-space:pre-line;">${escaparHtml(v.cuerpo_original || "")}</p>
+              <div class="adjuntos-box">
+                <strong>Fuentes cruzadas:</strong>
+                <ul style="margin:6px 0 0 18px; padding:0;">${fuentesHtml}</ul>
+              </div>
+            </div>
+            <div class="card-actions">
+              <button type="button" class="btn btn-primary btn-sm btn-copy-vinc" data-key="${vKey}">Copiar original</button>
+              <button type="button" class="btn btn-sm btn-filter-vinc" data-tax="${escaparHtml(v.taxonomia)}">Ver notas</button>
+            </div>
+          </article>
+        `;
+      }).join("");
+
+      container.querySelectorAll(".btn-copy-vinc").forEach(b => {
+        b.addEventListener("click", () => copiarTexto(b.dataset.key, "Contenido vinculado copiado"));
+      });
+      container.querySelectorAll(".btn-filter-vinc").forEach(b => {
+        b.addEventListener("click", () => filterByTax(b.dataset.tax));
+      });
+    }
+
+    function renderTaxonomiasYEtiquetas() {
+      const taxes = (configData.taxonomias && configData.taxonomias.length) ? configData.taxonomias : TAXONOMIAS_BASE;
+      const notas = consolidatedData.notas || [];
+
+      const taxContainer = document.getElementById("tax-chips");
+      taxContainer.innerHTML = taxes.map(tax => {
+        const count = notas.filter(n => n.taxonomia === tax).length;
+        return `<button type="button" class="pill" data-tax="${escaparHtml(tax)}">${escaparHtml(tax)} (${count})</button>`;
+      }).join("");
+      taxContainer.querySelectorAll(".pill").forEach(b => {
+        b.addEventListener("click", () => filterByTax(b.dataset.tax));
+      });
+
+      const tagFreq = {};
+      notas.forEach(n => {
+        (n.etiquetas || []).forEach(t => {
+          tagFreq[t] = (tagFreq[t] || 0) + 1;
+        });
+      });
+      const sortedTags = Object.entries(tagFreq).sort((a, b) => b[1] - a[1]);
+
+      const tagsContainer = document.getElementById("day-tags-chips");
+      tagsContainer.innerHTML = sortedTags.length
+        ? sortedTags.map(([t, c]) => `<button type="button" class="pill" data-tag="${escaparHtml(t)}">#${escaparHtml(t)} (${c})</button>`).join("")
+        : '<span style="color:var(--muted);font-size:0.84rem;">Sin etiquetas activas aún.</span>';
+
+      tagsContainer.querySelectorAll(".pill").forEach(b => {
+        b.addEventListener("click", () => filterByTag(b.dataset.tag));
+      });
+    }
+
+    /* 5. MODAL CRUD (.crud-panel + #formSitioCrud) Y PERSISTENCIA DUAL (LOCALSTORAGE + GITHUB JSON) */
+    const modalCrudBackdrop = document.getElementById("modalCrudBackdrop");
+
+    function abrirModalCrud() {
+      modalCrudBackdrop.classList.add("open");
+      document.body.style.overflow = "hidden";
+    }
+
+    function cerrarModalCrud() {
+      modalCrudBackdrop.classList.remove("open");
+      document.body.style.overflow = "";
+      resetCrudForm();
+    }
+
+    function resetCrudForm() {
+      document.getElementById("formSitioCrud").reset();
+      document.getElementById("edit-id").value = "";
+      document.getElementById("modalCrudTitle").textContent = "Gestión de Fuentes (monitor_v3_fuentes.json)";
+      document.getElementById("btn-save-site").textContent = "Guardar Fuente";
+      document.getElementById("btn-cancel-edit").style.display = "none";
+    }
+
+    function editSiteInModal(id) {
+      const s = (configData.sitios || []).find(x => x.id === id);
+      if (!s) return;
+      document.getElementById("edit-id").value = s.id;
+      document.getElementById("s-nombre").value = s.nombre || "";
+      document.getElementById("s-categoria").value = s.categoria || "Medios de Comunicación";
+      document.getElementById("s-url-web").value = s.url_web || "";
+      document.getElementById("s-url-rss").value = s.url_rss || "";
+      document.getElementById("s-localidad").value = s.localidad || "La Rioja Capital";
+      document.getElementById("s-subtipo").value = s.subtipo || "";
+      document.getElementById("modalCrudTitle").textContent = `Editando: ${s.nombre}`;
+      document.getElementById("btn-save-site").textContent = "Actualizar Fuente";
+      document.getElementById("btn-cancel-edit").style.display = "inline-flex";
+      abrirModalCrud();
+    }
+
+    async function persistirFuentesDual(mensajeToast = "Fuente guardada") {
+      guardarConfigGitHub();
+      localStorage.setItem(CONFIG.STORAGE_KEY_FUENTES, JSON.stringify(configData.sitios));
+      actualizarKPIs();
+      renderFuentesDirectory();
+
+      const { repo, branch, pathFuentes, token } = getGitHubConfig();
+      if (!token || !repo || !pathFuentes) {
+        showToast(`${mensajeToast} en LocalStorage.`);
+        return;
+      }
+
+      try {
+        const badge = document.getElementById("githubStatusBadge");
+        if (badge) badge.textContent = "Sincronizando con GitHub...";
+        const cleanPath = pathFuentes.replace(/^\/+/, "");
+        const apiUrl = `https://api.github.com/repos/${repo}/contents/${cleanPath}`;
+
+        let sha = null;
+        const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}&t=${Date.now()}`, {
+          cache: "no-store",
+          headers: {
+            "Authorization": `Bearer ${token}`,
+            "Accept": "application/vnd.github+json"
+          }
+        });
+        if (getRes.ok) {
+          const info = await getRes.json();
+          sha = info.sha;
+        }
+
+        const payloadObj = {
+          ...configData,
+          actualizado: new Date().toISOString().slice(0, 10),
+          sitios: configData.sitios
+        };
+        const jsonStr = JSON.stringify(payloadObj, null, 2);
+        const base64Content = btoa(unescape(encodeURIComponent(jsonStr)));
+
+        const putBody = {
+          message: `chore(fuentes): actualizar ${cleanPath} desde MonitorV3.2`,
+          content: base64Content,
+          branch
+        };
+        if (sha) putBody.sha = sha;
+
+        const putRes = await fetch(apiUrl, {
+          method: "PUT",
+          headers: {
+            "Authorization": `Bearer ${token}`,
+            "Accept": "application/vnd.github+json",
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(putBody)
+        });
+
+        if (!putRes.ok) {
+          const err = await putRes.json().catch(() => ({}));
+          throw new Error(err.message || `HTTP ${putRes.status}`);
+        }
+
+        if (badge) badge.textContent = `Sincronizado con ${repo}/${cleanPath}`;
+        showToast(`${mensajeToast} en LocalStorage y GitHub.`);
+      } catch (err) {
+        showToast(`Guardado local, error al subir a GitHub: ${err.message}`);
+      }
+    }
+
+    async function toggleSite(id) {
+      const s = configData.sitios.find(x => x.id === id);
+      if (!s) return;
+      s.activo = s.activo === false ? true : false;
+      await persistirFuentesDual(s.activo ? "Fuente activada" : "Fuente pausada");
+    }
+
+    async function deleteSite(id) {
+      configData.sitios = configData.sitios.filter(x => x.id !== id);
+      await persistirFuentesDual("Fuente eliminada");
+    }
+
+    document.getElementById("formSitioCrud").addEventListener("submit", async e => {
+      e.preventDefault();
+      const editId = document.getElementById("edit-id").value;
+      const nombre = document.getElementById("s-nombre").value.trim();
+      const categoria = document.getElementById("s-categoria").value;
+      const url_web = document.getElementById("s-url-web").value.trim();
+      const url_rss = document.getElementById("s-url-rss").value.trim();
+      const localidad = document.getElementById("s-localidad").value.trim() || "La Rioja Capital";
+      const subtipo = document.getElementById("s-subtipo").value.trim() || "Fuente registrada";
+
+      if (editId) {
+        const idx = configData.sitios.findIndex(x => x.id === editId);
+        if (idx !== -1) {
+          configData.sitios[idx] = {
+            ...configData.sitios[idx],
+            nombre, categoria, url_web, url_rss,
+            usar_rss: Boolean(url_rss),
+            localidad, subtipo
+          };
+        }
+        cerrarModalCrud();
+        await persistirFuentesDual("Fuente actualizada");
+      } else {
+        configData.sitios.unshift({
+          id: "lr-custom-" + Date.now(),
+          nombre,
+          categoria,
+          subtipo,
+          localidad,
+          url_web,
+          url_rss,
+          usar_rss: Boolean(url_rss),
+          crawl_profundidad: 3,
+          tema_por_defecto: "",
+          activo: true
+        });
+        cerrarModalCrud();
+        await persistirFuentesDual("Nueva fuente agregada");
+      }
+    });
+
+    function descargarJsonFuentes() {
+      const payload = {
+        ...configData,
+        actualizado: new Date().toISOString().slice(0, 10)
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "monitor_v3_fuentes.json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast("Descargado monitor_v3_fuentes.json");
+    }
+
+    document.getElementById("btn-export-json").addEventListener("click", descargarJsonFuentes);
+    document.getElementById("btnExportJsonTop").addEventListener("click", descargarJsonFuentes);
+    document.getElementById("btnResetCatalogoBase").addEventListener("click", async () => {
+      if (!baseSitiosCatalogo.length) {
+        showToast("No hay catálogo base cargado aún");
+        return;
+      }
+      localStorage.removeItem(CONFIG.STORAGE_KEY_FUENTES);
+      configData.sitios = JSON.parse(JSON.stringify(baseSitiosCatalogo));
+      await persistirFuentesDual("Catálogo base restaurado");
+    });
+    document.getElementById("btnAbrirModalCrud").addEventListener("click", abrirModalCrud);
+    document.getElementById("btnNuevaFuenteDesdeDir").addEventListener("click", abrirModalCrud);
+    document.getElementById("btnCerrarModalCrud").addEventListener("click", cerrarModalCrud);
+    document.getElementById("btn-cancel-edit").addEventListener("click", resetCrudForm);
+    modalCrudBackdrop.addEventListener("click", e => {
+      if (e.target === modalCrudBackdrop) cerrarModalCrud();
+    });
+
+       
+
+   
+
+    /* Eventos de ordenamiento por fecha y filtros en #vistaContenido */
+    document.getElementById("ordenFechaSelect").addEventListener("change", e => {
+      ordenFecha = e.target.value;
+      document.getElementById("btnToggleOrden").textContent = ordenFecha === "asc" ? "↑ Asc" : "↓ Desc";
+      renderNotas();
+    });
+
+    document.getElementById("btnToggleOrden").addEventListener("click", () => {
+      ordenFecha = ordenFecha === "desc" ? "asc" : "desc";
+      document.getElementById("ordenFechaSelect").value = ordenFecha;
+      document.getElementById("btnToggleOrden").textContent = ordenFecha === "asc" ? "↑ Asc" : "↓ Desc";
+      renderNotas();
+    });
+
+      /* Eventos de ordenamiento por fecha en #tab-vinculado */
     document.getElementById("ordenFechaVinculadoSelect").addEventListener("change", e => {
       ordenFechaVinculado = e.target.value;
       document.getElementById("btnToggleOrdenVinculado").textContent = ordenFechaVinculado === "asc" ? "↑ Asc" : "↓ Desc";
@@ -47,5 +1488,174 @@
       renderVinculado();
     });
 
+      
     ["q-search", "f-categoria", "f-taxonomia"].forEach(id => {
-<!-- ... existing code ... -->
+      document.getElementById(id).addEventListener("input", renderNotas);
+      document.getElementById(id).addEventListener("change", renderNotas);
+    });
+
+    ["fuentes-search", "fuentes-cat-filter", "fuentes-estado-filter"].forEach(id => {
+      document.getElementById(id).addEventListener("input", renderFuentesDirectory);
+      document.getElementById(id).addEventListener("change", renderFuentesDirectory);
+    });
+
+    /* Acceso secreto administrador (Ctrl + Shift + G o triple clic en MonitorV3.2) */
+    const modalPinBackdrop = document.getElementById("modalPinBackdrop");
+
+    function setAdminConfigVisible(visible) {
+      adminDesbloqueado = visible;
+      document.getElementById("secretGithubConfigBox").style.display = visible ? "block" : "none";
+      document.getElementById("btnBloquearAdmin").style.display = visible ? "inline-flex" : "none";
+    }
+
+    function abrirModalPin() {
+      if (adminDesbloqueado) {
+        abrirModalCrud();
+        return;
+      }
+      document.getElementById("inputAdminPin").value = "";
+      modalPinBackdrop.classList.add("open");
+      setTimeout(() => document.getElementById("inputAdminPin").focus(), 40);
+    }
+
+    function cerrarModalPin() {
+      modalPinBackdrop.classList.remove("open");
+    }
+
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape") {
+        cerrarModalCrud();
+        cerrarModalFuente();
+        cerrarModalPin();
+      }
+      if (e.ctrlKey && e.shiftKey && (e.key === "G" || e.key === "g")) {
+        e.preventDefault();
+        abrirModalPin();
+      }
+    });
+
+    let clickCounter = 0;
+    let clickTimer = null;
+    document.getElementById("secretAdminTrigger").addEventListener("click", () => {
+      clickCounter++;
+      clearTimeout(clickTimer);
+      clickTimer = setTimeout(() => { clickCounter = 0; }, 700);
+      if (clickCounter >= 3) {
+        clickCounter = 0;
+        abrirModalPin();
+      }
+    });
+
+    document.getElementById("formPinAdmin").addEventListener("submit", e => {
+      e.preventDefault();
+      const pin = document.getElementById("inputAdminPin").value.trim();
+      const validPin = localStorage.getItem(CONFIG.STORAGE_KEY_ADMIN_PIN) || CONFIG.DEFAULT_ADMIN_PIN;
+      if (pin === validPin) {
+        cerrarModalPin();
+        setAdminConfigVisible(true);
+        abrirModalCrud();
+        showToast("Configuración privada GitHub desbloqueada");
+      } else {
+        showToast("Clave incorrecta");
+      }
+    });
+
+    document.getElementById("btnBloquearAdmin").addEventListener("click", () => {
+      setAdminConfigVisible(false);
+      showToast("Configuración privada oculta");
+    });
+
+    document.getElementById("btnCerrarModalPin").addEventListener("click", cerrarModalPin);
+    document.getElementById("btnCancelarPin").addEventListener("click", cerrarModalPin);
+
+    ["ghRepo", "ghBranch", "ghPath", "ghNoticiasPath", "ghToken"].forEach(id => {
+      document.getElementById(id)?.addEventListener("change", guardarConfigGitHub);
+    });
+
+    /* Carga dinámica inicial desde GitHub */
+    async function cargarTodoDinamico() {
+      const { pathFuentes, pathNoticias } = getGitHubConfig();
+      const alertBanner = document.getElementById("alertBanner");
+      alertBanner.style.display = "none";
+      document.getElementById("meta-status").textContent = "Sincronizando dinámicamente desde GitHub...";
+
+      try {
+        const [rawFuentes, rawNoticias] = await Promise.all([
+          fetchJsonDinamicoGitHub(pathFuentes),
+          fetchJsonDinamicoGitHub(pathNoticias)
+        ]);
+
+        const sitiosRemotos = Array.isArray(rawFuentes) ? rawFuentes : (rawFuentes.sitios || rawFuentes.fuentes || []);
+        baseSitiosCatalogo = JSON.parse(JSON.stringify(sitiosRemotos));
+        const taxesRemotas = (!Array.isArray(rawFuentes) && Array.isArray(rawFuentes.taxonomias) && rawFuentes.taxonomias.length)
+          ? rawFuentes.taxonomias
+          : TAXONOMIAS_BASE;
+
+        configData = {
+          ...(Array.isArray(rawFuentes) ? {} : rawFuentes),
+          taxonomias: taxesRemotas,
+          sitios: sitiosRemotos
+        };
+
+        const localLS = localStorage.getItem(CONFIG.STORAGE_KEY_FUENTES);
+        if (localLS) {
+          try {
+            const parsedLS = JSON.parse(localLS);
+            if (Array.isArray(parsedLS) && parsedLS.length) {
+              const mapa = new Map();
+              sitiosRemotos.forEach(s => mapa.set((s.id || s.url_web || s.nombre).trim(), s));
+              parsedLS.forEach(s => mapa.set((s.id || s.url_web || s.nombre).trim(), s));
+              configData.sitios = Array.from(mapa.values());
+            }
+          } catch (_) {}
+        }
+
+        consolidatedData = Array.isArray(rawNoticias)
+          ? { notas: rawNoticias, contenidos_vinculados: [], ultima_actualizacion: "" }
+          : {
+              notas: rawNoticias.notas || [],
+              contenidos_vinculados: rawNoticias.contenidos_vinculados || [],
+              ultima_actualizacion: rawNoticias.ultima_actualizacion || ""
+            };
+      } catch (err) {
+        console.warn("Error cargando datos desde GitHub:", err);
+        const localLS = localStorage.getItem(CONFIG.STORAGE_KEY_FUENTES);
+        if (localLS) {
+          try { configData.sitios = JSON.parse(localLS); } catch (_) {}
+        }
+        alertBanner.textContent = "Aviso: no se pudo conectar con GitHub en este momento; mostrando datos locales disponibles.";
+        alertBanner.style.display = "block";
+      }
+
+      actualizarKPIs();
+      populateTaxonomyControls();
+      renderNotas();
+      renderFuentesDirectory();
+      renderVinculado();
+      renderTaxonomiasYEtiquetas();
+    }
+
+    document.getElementById("btnActualizarFeed").addEventListener("click", async () => {
+      await cargarTodoDinamico();
+      showToast("Datos actualizados desde GitHub");
+    });
+
+    (function init() {
+      const savedRepo = localStorage.getItem(CONFIG.STORAGE_KEY_GH_REPO);
+      const savedBranch = localStorage.getItem(CONFIG.STORAGE_KEY_GH_BRANCH);
+      const savedToken = localStorage.getItem(CONFIG.STORAGE_KEY_GH_TOKEN);
+      const savedPath = localStorage.getItem(CONFIG.STORAGE_KEY_GH_PATH);
+      const savedNoticiasPath = localStorage.getItem(CONFIG.STORAGE_KEY_GH_NOTICIAS_PATH);
+
+      if (savedRepo) document.getElementById("ghRepo").value = savedRepo;
+      if (savedBranch) document.getElementById("ghBranch").value = savedBranch;
+      if (savedToken) document.getElementById("ghToken").value = savedToken;
+      if (savedPath) document.getElementById("ghPath").value = savedPath;
+      if (savedNoticiasPath) document.getElementById("ghNoticiasPath").value = savedNoticiasPath;
+
+      setAdminConfigVisible(false);
+      cargarTodoDinamico();
+    })();
+  </script>
+</body>
+</html>
