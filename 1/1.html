@@ -1,0 +1,51 @@
+<!-- ... existing code ... -->
+    let consolidatedData = { notas: [], contenidos_vinculados: [], ultima_actualizacion: "" };
+    let activeTagFilter = "";
+    let ordenFechaVinculado = "desc"; // 'desc' | 'asc' dentro de #tab-vinculado
+    let adminDesbloqueado = false;
+    const copyRegistry = new Map();
+<!-- ... existing code ... -->
+    <!-- 3. PESTAÑA CONTENIDO VINCULADO (ORIGINAL) -->
+    <section id="tab-vinculado" class="panel">
+      <div class="date-sort">
+        <label for="ordenFechaVinculadoSelect">Ordenar por fecha:</label>
+        <select id="ordenFechaVinculadoSelect" aria-label="Ordenar contenidos vinculados por fecha">
+          <option value="desc" selected>Más recientes primero (Descendente)</option>
+          <option value="asc">Más antiguas primero (Ascendente)</option>
+        </select>
+        <button type="button" class="btn btn-sm" id="btnToggleOrdenVinculado" title="Invertir orden">↓ Desc</button>
+      </div>
+      <div id="vinculado-list" class="grid"></div>
+    </section>
+
+    <!-- 4. PESTAÑA TAXONOMÍAS Y ETIQUETAS DEL DÍA -->
+<!-- ... existing code ... -->
+    /* 4. CONTENIDO VINCULADO Y ETIQUETAS */
+    function renderVinculado() {
+      const list = [...(consolidatedData.contenidos_vinculados || [])].sort((a, b) => {
+        const tsA = parseTimestamp(a);
+        const tsB = parseTimestamp(b);
+        return ordenFechaVinculado === "asc" ? tsA - tsB : tsB - tsA;
+      });
+      const container = document.getElementById("vinculado-list");
+      if (!list.length) {
+        container.innerHTML = '<div class="empty">Aún no hay contenidos vinculados generados.</div>';
+        return;
+      }
+<!-- ... existing code ... -->
+    /* Eventos de ordenamiento por fecha en #tab-vinculado */
+    document.getElementById("ordenFechaVinculadoSelect").addEventListener("change", e => {
+      ordenFechaVinculado = e.target.value;
+      document.getElementById("btnToggleOrdenVinculado").textContent = ordenFechaVinculado === "asc" ? "↑ Asc" : "↓ Desc";
+      renderVinculado();
+    });
+
+    document.getElementById("btnToggleOrdenVinculado").addEventListener("click", () => {
+      ordenFechaVinculado = ordenFechaVinculado === "desc" ? "asc" : "desc";
+      document.getElementById("ordenFechaVinculadoSelect").value = ordenFechaVinculado;
+      document.getElementById("btnToggleOrdenVinculado").textContent = ordenFechaVinculado === "asc" ? "↑ Asc" : "↓ Desc";
+      renderVinculado();
+    });
+
+    ["q-search", "f-categoria", "f-taxonomia"].forEach(id => {
+<!-- ... existing code ... -->
