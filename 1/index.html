@@ -682,6 +682,8 @@
         const notas = filtrarNotas().slice().sort((a, b) => {
           const fechaA = Date.parse(a.fecha || a.fecha_publicacion || "") || 0;
           const fechaB = Date.parse(b.fecha || b.fecha_publicacion || "") || 0;
+          if (!fechaA && fechaB) return 1;
+          if (fechaA && !fechaB) return -1;
           return state.ordenFecha === "asc" ? fechaA - fechaB : fechaB - fechaA;
         });
         const controlesOrden = `<div class="date-sort"><label for="ordenFecha">Ordenar por fecha:</label><select id="ordenFecha"><option value="desc" ${state.ordenFecha === "desc" ? "selected" : ""}>Más recientes primero</option><option value="asc" ${state.ordenFecha === "asc" ? "selected" : ""}>Más antiguas primero</option></select></div>`;
@@ -740,9 +742,10 @@
               <div class="modal-body">
                 <div class="crud-panel">
                   <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-                    <button class="btn btn-sm btn-primary" id="btnExportarJson" type="button">Exportar monitor_v3_fuentes.json</button>
+                    <button class="btn btn-sm btn-primary" id="btnExportarJson" type="button">Descargar JSON actualizado</button>
                     <button class="btn btn-sm" id="btnResetLocal" type="button">Restaurar catálogo base</button>
                   </div>
+                  <p style="font-size:0.8rem;color:var(--muted);">Las fuentes se guardan en este navegador. Para publicarlas en el catálogo común, descarga el JSON y reemplaza <code>data/monitor_v3_fuentes.json</code> en el repositorio.</p>
                   <form class="crud-form" id="formSitioCrud">
                     <input type="text" id="crudNombre" placeholder="Nombre de la fuente *" value="${escaparHtml(editItem?.nombre || "")}" required />
                     <select id="crudCategoria">
@@ -909,6 +912,7 @@
         document.getElementById("btnResetLocal").addEventListener("click", () => {
           localStorage.removeItem(STORAGE_KEY);
           state.editIndex = null;
+          cerrarModalCrud();
           cargarDatos();
           mostrarToast("Catálogo restaurado");
         });
