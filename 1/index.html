@@ -269,6 +269,19 @@
       border-radius: 8px;
       font-size: 0.82rem;
     }
+    dialog {
+      width: min(620px, 94vw);
+      max-height: 90vh;
+      padding: 20px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      color: var(--text);
+    }
+    dialog::backdrop { background: rgba(15, 23, 42, 0.55); }
+    .dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .date-sort { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-bottom: 12px; }
+    .date-sort select { padding: 7px; border: 1px solid var(--border); border-radius: 8px; }
     .status-ok { color: var(--ok); font-weight: 700; }
     .status-err { color: var(--err); font-weight: 700; }
     .modal-backdrop {
@@ -386,10 +399,55 @@
     </div>
   </div>
 
+  <dialog id="modalCrud" aria-labelledby="tituloCrud">
+    <div class="crud-panel">
+      <h2 id="tituloCrud">Agregar fuente</h2>
+      <form class="crud-form" id="formSitioCrud">
+        <label>Nombre <input id="crudNombre" required /></label>
+        <label>Categoría <select id="crudCategoria">
+          <option>Medios de Comunicación</option>
+          <option>Entidades e Instituciones Gubernamentales</option>
+          <option>Universidades</option>
+          <option>Centros de Investigación</option>
+        </select></label>
+        <label>Localidad <input id="crudLocalidad" /></label>
+        <label>URL web <input type="url" id="crudWeb" required /></label>
+        <label>URL RSS / Atom <input type="url" id="crudRss" /></label>
+        <div class="dialog-actions">
+          <button type="submit" class="btn btn-primary" id="guardarCrud">Agregar fuente</button>
+          <button type="button" class="btn" id="cerrarCrud">Cancelar</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog id="modalPublicacion" aria-labelledby="tituloPublicacion">
+    <h2 id="tituloPublicacion">Publicar catálogo</h2>
+    <p>Ingresá un token de GitHub con permiso de escritura en Monitor para publicar los cambios en el catálogo compartido. Se usará solo durante esta sesión.</p>
+    <form id="formPublicacion">
+      <label>Token de GitHub <input type="password" id="tokenGithub" autocomplete="off" required /></label>
+      <div class="dialog-actions">
+        <button class="btn btn-primary" type="submit">Publicar cambios</button>
+        <button class="btn" type="button" id="cerrarPublicacion">Más tarde</button>
+      </div>
+    </form>
+  </dialog>
+
   <div class="toast" id="toastAviso" role="status" aria-live="polite"></div>
 
   <script>
     const STORAGE_KEY = "monitor_v3_fuentes_local";
+    const PENDING_KEY = "monitor_v3_fuentes_pendientes";
+    const GITHUB_CONTENTS = "https://api.github.com/repos/gabrielgenri/Monitor/contents/1/data/monitor_v3_fuentes.json";
+    const CAMPOS_EDITABLES = ["nombre", "categoria", "localidad", "url_web", "url_rss", "usar_rss", "activo"];
+    let tokenGithub = "";
+    let publicando = false;
+    let pendientes = {};
+    let errorPublicacion = "";
+    try {
+      const guardados = JSON.parse(localStorage.getItem(PENDING_KEY) || "{}");
+      if (guardados && typeof guardados === "object" && !Array.isArray(guardados)) pendientes = guardados;
+    } catch (_) {}
     const copyRegistry = new Map();
 
     const state = {
@@ -398,6 +456,7 @@
       categoria: "Todas",
       busqueda: "",
       editIndex: null,
+      ordenFecha: "desc",
       fuentesConfig: { sitios: [], taxonomias: [] },
       noticiasData: { notas: [], contenidos_vinculados: [], archivos_detectados: [] }
     };
@@ -571,14 +630,22 @@
       }
 
       const localOverride = localStorage.getItem(STORAGE_KEY);
-      if (localOverride) {
+      if (!localStorage.getItem(PENDING_KEY) && localOverride) {
         try {
           const parsed = JSON.parse(localOverride);
-          if (Array.isArray(parsed.sitios) && parsed.sitios.length) {
-            fuentesJson.sitios = parsed.sitios;
+          if (Array.isArray(parsed.sitios)) {
+            for (const sitio of parsed.sitios) {
+              if (!sitio.id) continue;
+              const remoto = (fuentesJson.sitios || []).find(s => s.id === sitio.id);
+              if (!remoto || CAMPOS_EDITABLES.some(c => sitio[c] !== remoto[c])) {
+                pendientes[sitio.id] = sitio;
+              }
+            }
           }
         } catch (_) {}
+        localStorage.setItem(PENDING_KEY, JSON.stringify(pendientes));
       }
+      fuentesJson = aplicarPendientes(fuentesJson, pendientes);
 
       state.fuentesConfig = fuentesJson;
       state.noticiasData = noticiasJson;
@@ -655,6 +722,93 @@
 
     function guardarLocal() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state.fuentesConfig));
+      localStorage.setItem(PENDING_KEY, JSON.stringify(pendientes));
+    }
+
+    function aplicarPendientes(catalogo, cambios) {
+      const sitios = [...(catalogo.sitios || [])];
+      for (const [id, cambio] of Object.entries(cambios)) {
+        const indice = sitios.findIndex(s => s.id === id);
+        if (cambio === null) {
+          if (indice !== -1) sitios.splice(indice, 1);
+        } else if (indice === -1) {
+          sitios.unshift(cambio);
+        } else {
+          const campos = Object.fromEntries(CAMPOS_EDITABLES.map(c => [c, cambio[c]]));
+          sitios[indice] = { ...sitios[indice], ...campos };
+        }
+      }
+      return { ...catalogo, sitios };
+    }
+
+    function registrarCambio(id, sitio) {
+      pendientes[id] = sitio;
+      guardarLocal();
+      solicitarPublicacion();
+    }
+
+    function solicitarPublicacion() {
+      if (!Object.keys(pendientes).length || publicando) return;
+      if (tokenGithub) {
+        publicarPendientes();
+      } else {
+        const dialogo = document.getElementById("modalPublicacion");
+        if (!dialogo.open) dialogo.showModal();
+      }
+    }
+
+    function codificarJson(texto) {
+      const bytes = new TextEncoder().encode(texto);
+      let binario = "";
+      for (const byte of bytes) binario += String.fromCharCode(byte);
+      return btoa(binario);
+    }
+
+    async function publicarPendientes() {
+      if (publicando || !tokenGithub) return;
+      publicando = true;
+      errorPublicacion = "";
+      if (state.tab === "fuentes") renderVista();
+      try {
+        while (Object.keys(pendientes).length) {
+          const lote = JSON.parse(JSON.stringify(pendientes));
+          const headers = {
+            Accept: "application/vnd.github+json",
+            Authorization: "Bearer " + tokenGithub
+          };
+          const lectura = await fetch(GITHUB_CONTENTS + "?ref=main", { headers, cache: "no-store" });
+          if (!lectura.ok) throw new Error("GitHub respondió " + lectura.status);
+          const archivo = await lectura.json();
+          const bytes = Uint8Array.from(atob(archivo.content.replace(/\s/g, "")), c => c.charCodeAt(0));
+          const catalogo = aplicarPendientes(JSON.parse(new TextDecoder().decode(bytes)), lote);
+          catalogo.actualizado = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Argentina/La_Rioja" }).format(new Date());
+          const escritura = await fetch(GITHUB_CONTENTS, {
+            method: "PUT",
+            headers: { ...headers, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              message: "Actualizar catálogo de fuentes de Monitor",
+              content: codificarJson(JSON.stringify(catalogo, null, 2) + "\n"),
+              sha: archivo.sha,
+              branch: "main"
+            })
+          });
+          if (!escritura.ok) throw new Error("GitHub respondió " + escritura.status);
+          for (const [id, cambio] of Object.entries(lote)) {
+            if (JSON.stringify(pendientes[id]) === JSON.stringify(cambio)) delete pendientes[id];
+          }
+          state.fuentesConfig = aplicarPendientes(catalogo, pendientes);
+          guardarLocal();
+        }
+        mostrarToast("Catálogo publicado en GitHub");
+      } catch (error) {
+        tokenGithub = "";
+        errorPublicacion = "No se pudo publicar. Los cambios siguen guardados en este navegador. " + error.message;
+        mostrarToast("No se publicó. Los cambios siguen guardados en este navegador. " + error.message);
+      } finally {
+        publicando = false;
+        actualizarKPIs();
+        if (state.tab === "fuentes") renderVista();
+      }
     }
 
     function renderVista() {
@@ -663,12 +817,36 @@
       barra.style.display = ["notas", "vinculados", "taxonomias"].includes(state.tab) ? "flex" : "none";
 
       if (state.tab === "notas") {
-        const notas = filtrarNotas();
+        const fechaNota = (nota) => {
+          const valor = String(nota.fecha || nota.fecha_publicacion || "").trim();
+          const local = valor.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s|$)/);
+          const fecha = local
+            ? new Date(Number(local[3]), Number(local[2]) - 1, Number(local[1])).getTime()
+            : Date.parse(valor);
+          return Number.isFinite(fecha) ? fecha : null;
+        };
+        const notas = filtrarNotas().sort((a, b) => {
+          const fechaA = fechaNota(a), fechaB = fechaNota(b);
+          if (fechaA === null) return fechaB === null ? 0 : 1;
+          if (fechaB === null) return -1;
+          return state.ordenFecha === "asc" ? fechaA - fechaB : fechaB - fechaA;
+        });
+        const orden = `<div class="date-sort">
+          <label for="ordenFecha">Ordenar por fecha</label>
+          <select id="ordenFecha">
+            <option value="desc" ${state.ordenFecha === "desc" ? "selected" : ""}>Descendente</option>
+            <option value="asc" ${state.ordenFecha === "asc" ? "selected" : ""}>Ascendente</option>
+          </select>
+        </div>`;
         if (!notas.length) {
-          cont.innerHTML = `<div class="empty">No hay notas que coincidan con el filtro actual.</div>`;
+          cont.innerHTML = orden + `<div class="empty">No hay notas que coincidan con el filtro actual.</div>`;
+          document.getElementById("ordenFecha").addEventListener("change", e => {
+            state.ordenFecha = e.target.value;
+            renderVista();
+          });
           return;
         }
-        cont.innerHTML = `<div class="grid">${notas.map((n, idx) => {
+        cont.innerHTML = orden + `<div class="grid">${notas.map((n, idx) => {
           const payload = `${n.titulo || ""}\nFuente: ${n.fuente_nombre || ""}\nTaxonomía: ${n.taxonomia || ""}\n\n${n.copete || ""}\n\n${n.cuerpo || ""}\n\n${n.url || ""}`;
           const copyKey = registrarTextoCopia(`nota_${idx}`, payload);
           return `
@@ -680,6 +858,7 @@
                     <button class="source-link" type="button" data-open-fuente="${escaparHtml(n.fuente_id || n.fuente_nombre)}">${escaparHtml(n.fuente_nombre)}</button>
                     <span>·</span>
                     <span>${escaparHtml(n.taxonomia)}</span>
+                    <span>· ${escaparHtml(n.fecha || n.fecha_publicacion || "Sin fecha")}</span>
                   </div>
                   <h3>${escaparHtml(n.titulo)}</h3>
                   <p>${escaparHtml((n.copete || n.cuerpo || "").slice(0, 220))}${(n.copete || n.cuerpo || "").length > 220 ? "..." : ""}</p>
@@ -694,40 +873,26 @@
             </article>
           `;
         }).join("")}</div>`;
+        document.getElementById("ordenFecha").addEventListener("change", e => {
+          state.ordenFecha = e.target.value;
+          renderVista();
+        });
         return;
       }
 
       if (state.tab === "fuentes") {
         const sitios = state.fuentesConfig.sitios || [];
         const cats = ["Todas", ...new Set(sitios.map((s) => s.categoria))];
-        const editItem = state.editIndex !== null ? sitios[state.editIndex] : null;
         const filtrados = sitios.filter((s) => state.categoria === "Todas" || s.categoria === state.categoria);
 
         cont.innerHTML = `
-          <div class="crud-panel">
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-              <strong>${editItem ? `Editando fuente: ${escaparHtml(editItem.nombre)}` : "Alta / Gestión de canales RSS y fuentes (CRUD)"}</strong>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <button class="btn btn-sm btn-primary" id="btnExportarJson" type="button">Exportar monitor_v3_fuentes.json</button>
-                <button class="btn btn-sm" id="btnResetLocal" type="button">Restaurar catálogo base</button>
-              </div>
-            </div>
-            <form class="crud-form" id="formSitioCrud">
-              <input type="text" id="crudNombre" placeholder="Nombre de la fuente *" value="${escaparHtml(editItem?.nombre || "")}" required />
-              <select id="crudCategoria">
-                ${["Medios de Comunicación", "Entidades e Instituciones Gubernamentales", "Universidades", "Centros de Investigación"].map((c) =>
-                  `<option value="${escaparHtml(c)}" ${editItem?.categoria === c ? "selected" : ""}>${escaparHtml(c)}</option>`
-                ).join("")}
-              </select>
-              <input type="text" id="crudLocalidad" placeholder="Localidad" value="${escaparHtml(editItem?.localidad || "La Rioja Capital")}" />
-              <input type="url" id="crudWeb" placeholder="URL Web (https://...) *" value="${escaparHtml(editItem?.url_web || "")}" required />
-              <input type="url" id="crudRss" placeholder="URL RSS / Atom (opcional)" value="${escaparHtml(editItem?.url_rss || "")}" />
-              <div style="display:flex;gap:6px;">
-                <button type="submit" class="btn btn-primary">${editItem ? "Guardar cambios" : "Agregar fuente"}</button>
-                ${editItem ? `<button type="button" class="btn" id="btnCancelarEdicion">Cancelar</button>` : ""}
-              </div>
-            </form>
+          <div style="display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+            <button class="btn btn-primary" id="btnAgregarFuente" type="button">Agregar fuente</button>
+            <button class="btn" id="btnExportarJson" type="button">Exportar JSON</button>
+            <button class="btn" id="btnResetLocal" type="button">Restaurar catálogo local</button>
+            ${Object.keys(pendientes).length ? `<button class="btn" id="btnPublicar" type="button" ${publicando ? "disabled" : ""}>${publicando ? "Publicando..." : "Publicar cambios pendientes"}</button>` : ""}
           </div>
+          ${errorPublicacion ? `<p role="status" class="status-err">${escaparHtml(errorPublicacion)}</p>` : ""}
 
           <div class="filters">
             ${cats.map((c) =>
@@ -768,6 +933,9 @@
           }).join("")}</div>
         `;
 
+        document.getElementById("btnAgregarFuente").addEventListener("click", () => abrirCrud());
+        document.getElementById("btnPublicar")?.addEventListener("click", solicitarPublicacion);
+
         cont.querySelectorAll("[data-cat]").forEach((btn) => {
           btn.addEventListener("click", () => {
             state.categoria = btn.dataset.cat;
@@ -777,9 +945,7 @@
 
         cont.querySelectorAll("[data-edit-idx]").forEach((btn) => {
           btn.addEventListener("click", () => {
-            state.editIndex = Number(btn.dataset.editIdx);
-            renderVista();
-            window.scrollTo({ top: 0, behavior: "smooth" });
+            abrirCrud(Number(btn.dataset.editIdx));
           });
         });
 
@@ -787,7 +953,7 @@
           btn.addEventListener("click", () => {
             const idx = Number(btn.dataset.toggleIdx);
             state.fuentesConfig.sitios[idx].activo = !(state.fuentesConfig.sitios[idx].activo !== false);
-            guardarLocal();
+            registrarCambio(state.fuentesConfig.sitios[idx].id, state.fuentesConfig.sitios[idx]);
             actualizarKPIs();
             renderVista();
           });
@@ -796,64 +962,14 @@
         cont.querySelectorAll("[data-del-idx]").forEach((btn) => {
           btn.addEventListener("click", () => {
             const idx = Number(btn.dataset.delIdx);
+            const sitio = state.fuentesConfig.sitios[idx];
+            if (!confirm("¿Eliminar esta fuente del catálogo?")) return;
             state.fuentesConfig.sitios.splice(idx, 1);
-            if (state.editIndex === idx) state.editIndex = null;
-            guardarLocal();
+            registrarCambio(sitio.id, null);
             actualizarKPIs();
             renderVista();
           });
         });
-
-        document.getElementById("formSitioCrud").addEventListener("submit", (e) => {
-          e.preventDefault();
-          const nombre = document.getElementById("crudNombre").value.trim();
-          const categoria = document.getElementById("crudCategoria").value;
-          const localidad = document.getElementById("crudLocalidad").value.trim() || "La Rioja Capital";
-          const url_web = document.getElementById("crudWeb").value.trim();
-          const url_rss = document.getElementById("crudRss").value.trim();
-
-          if (state.editIndex !== null && state.fuentesConfig.sitios[state.editIndex]) {
-            const actual = state.fuentesConfig.sitios[state.editIndex];
-            state.fuentesConfig.sitios[state.editIndex] = {
-              ...actual,
-              nombre,
-              categoria,
-              localidad,
-              url_web,
-              url_rss,
-              usar_rss: Boolean(url_rss),
-              tema_por_defecto: ""
-            };
-            state.editIndex = null;
-            mostrarToast("Fuente actualizada");
-          } else {
-            state.fuentesConfig.sitios.unshift({
-              id: `lr-custom-${Date.now().toString(36)}`,
-              nombre,
-              categoria,
-              subtipo: "Fuente personalizada",
-              localidad,
-              url_web,
-              url_rss,
-              usar_rss: Boolean(url_rss),
-              crawl_profundidad: 3,
-              tema_por_defecto: "",
-              activo: true
-            });
-            mostrarToast("Fuente agregada");
-          }
-          guardarLocal();
-          actualizarKPIs();
-          renderVista();
-        });
-
-        const btnCancel = document.getElementById("btnCancelarEdicion");
-        if (btnCancel) {
-          btnCancel.addEventListener("click", () => {
-            state.editIndex = null;
-            renderVista();
-          });
-        }
 
         document.getElementById("btnExportarJson").addEventListener("click", () => {
           const blob = new Blob([JSON.stringify(state.fuentesConfig, null, 2)], { type: "application/json" });
@@ -865,7 +981,11 @@
         });
 
         document.getElementById("btnResetLocal").addEventListener("click", () => {
+          if (publicando) return;
+          if (Object.keys(pendientes).length && !confirm("¿Descartar los cambios locales pendientes de publicar?")) return;
+          pendientes = {};
           localStorage.removeItem(STORAGE_KEY);
+          localStorage.removeItem(PENDING_KEY);
           state.editIndex = null;
           cargarDatos();
           mostrarToast("Catálogo restaurado");
@@ -986,6 +1106,64 @@
     document.getElementById("inputBusqueda").addEventListener("input", (e) => {
       state.busqueda = e.target.value;
       renderVista();
+    });
+
+    function abrirCrud(indice = null) {
+      const sitio = indice === null ? null : state.fuentesConfig.sitios[indice];
+      state.editIndex = sitio ? indice : null;
+      document.getElementById("tituloCrud").textContent = sitio ? "Editar fuente" : "Agregar fuente";
+      document.getElementById("guardarCrud").textContent = sitio ? "Guardar cambios" : "Agregar fuente";
+      document.getElementById("crudNombre").value = sitio?.nombre || "";
+      document.getElementById("crudCategoria").value = sitio?.categoria || "Medios de Comunicación";
+      document.getElementById("crudLocalidad").value = sitio?.localidad || "La Rioja Capital";
+      document.getElementById("crudWeb").value = sitio?.url_web || "";
+      document.getElementById("crudRss").value = sitio?.url_rss || "";
+      document.getElementById("modalCrud").showModal();
+    }
+
+    document.getElementById("cerrarCrud").addEventListener("click", () => document.getElementById("modalCrud").close());
+    document.getElementById("modalCrud").addEventListener("close", () => { state.editIndex = null; });
+    document.getElementById("formSitioCrud").addEventListener("submit", e => {
+      e.preventDefault();
+      const nombre = document.getElementById("crudNombre").value.trim();
+      const categoria = document.getElementById("crudCategoria").value;
+      const localidad = document.getElementById("crudLocalidad").value.trim() || "La Rioja Capital";
+      const url_web = document.getElementById("crudWeb").value.trim();
+      const url_rss = document.getElementById("crudRss").value.trim();
+      if (!nombre) return;
+      const cambios = { nombre, categoria, localidad, url_web, url_rss, usar_rss: Boolean(url_rss) };
+      let sitio;
+      if (state.editIndex !== null && state.fuentesConfig.sitios[state.editIndex]) {
+        sitio = { ...state.fuentesConfig.sitios[state.editIndex], ...cambios };
+        state.fuentesConfig.sitios[state.editIndex] = sitio;
+      } else {
+        sitio = {
+          id: "lr-custom-" + crypto.randomUUID(),
+          ...cambios,
+          subtipo: "Fuente personalizada",
+          crawl_profundidad: 3,
+          tema_por_defecto: "",
+          activo: true
+        };
+        state.fuentesConfig.sitios.unshift(sitio);
+      }
+      document.getElementById("modalCrud").close();
+      registrarCambio(sitio.id, sitio);
+      actualizarKPIs();
+      renderVista();
+      mostrarToast("Fuente guardada en este navegador");
+    });
+
+    document.getElementById("cerrarPublicacion").addEventListener("click", () => document.getElementById("modalPublicacion").close());
+    document.getElementById("modalPublicacion").addEventListener("close", () => {
+      document.getElementById("tokenGithub").value = "";
+    });
+    document.getElementById("formPublicacion").addEventListener("submit", e => {
+      e.preventDefault();
+      tokenGithub = document.getElementById("tokenGithub").value.trim();
+      if (!tokenGithub) return;
+      document.getElementById("modalPublicacion").close();
+      publicarPendientes();
     });
 
     document.getElementById("btnRecargar").addEventListener("click", cargarDatos);
